@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated portal user profile and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": { "type": "string", "maxLength": 255 },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["admin", "hr", "none"] },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "full_name", "role", "created_at"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Global policy year, eligibility rules, form instructions, and insurer Excel report layout.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "portal_title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "report_title": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "policy_start": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "policy_end": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "child_max_age_male": { "type": "number" },
+        "child_max_age_female": { "type": "number" },
+        "child_age_inclusive": { "type": "boolean" },
+        "max_spouses": { "type": "number" },
+        "newborn_window_days": { "type": "number" },
+        "cnic_required_from_age": { "type": "number" },
+        "require_marriage_certificate": { "type": "boolean" },
+        "require_birth_certificate": { "type": "boolean" },
+        "instructions": { "type": "string", "maxLength": 3000 },
+        "contact_name": { "type": "string", "maxLength": 100 },
+        "contact_phone": { "type": "string", "maxLength": 40 },
+        "panel_hospital_doc_id": { "type": "string", "maxLength": 128 },
+        "panel_hospital_doc_name": { "type": "string", "maxLength": 200 },
+        "insurance_policy_doc_id": { "type": "string", "maxLength": 128 },
+        "insurance_policy_doc_name": { "type": "string", "maxLength": 200 },
+        "pocs": { "type": "array" },
+        "addition_columns": { "type": "array" },
+        "deletion_columns": { "type": "array" },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "portal_title",
+        "report_title",
+        "policy_start",
+        "policy_end",
+        "child_max_age_male",
+        "child_max_age_female",
+        "child_age_inclusive",
+        "max_spouses",
+        "newborn_window_days",
+        "cnic_required_from_age",
+        "require_marriage_certificate",
+        "require_birth_certificate",
+        "instructions",
+        "contact_name",
+        "contact_phone",
+        "addition_columns",
+        "deletion_columns",
+        "updated_at"
+      ]
+    },
+    "Relation": {
+      "title": "Relation",
+      "description": "Eligible family relation definition and annual premium rate.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "category": { "type": "string", "enum": ["self", "parent", "spouse", "child"] },
+        "gender": { "type": "string", "enum": ["male", "female", "any"] },
+        "annual_premium": { "type": "number" },
+        "is_active": { "type": "boolean" },
+        "sort_order": { "type": "number" },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "gender",
+        "annual_premium",
+        "is_active",
+        "sort_order",
+        "created_at"
+      ]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Employee record with onboarding, review, and coverage lifecycle status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employee_code": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "full_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 255 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "department": { "type": "string", "maxLength": 100 },
+        "designation": { "type": "string", "maxLength": 100 },
+        "date_of_joining": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "registration_token": { "type": "string", "maxLength": 48, "pattern": "^[a-f0-9]{48}$" },
+        "status": {
+          "type": "string",
+          "enum": ["invited", "submitted", "returned", "approved", "rejected", "left"]
+        },
+        "marital_status": { "type": "string" },
+        "hr_remarks": { "type": "string", "maxLength": 500 },
+        "submitted_at": { "type": "string", "maxLength": 40 },
+        "reviewed_at": { "type": "string", "maxLength": 40 },
+        "reviewed_by": { "type": "string", "maxLength": 128 },
+        "date_of_leaving": { "type": "string", "maxLength": 10 },
+        "archived_at": { "type": "string", "maxLength": 40 },
+        "cleared_at": { "type": "string", "maxLength": 40 },
+        "summary_lives": { "type": "number" },
+        "summary_premium": { "type": "number" },
+        "created_by": { "type": "string", "maxLength": 128 },
+        "created_at": { "type": "string", "maxLength": 40 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "employee_code",
+        "full_name",
+        "date_of_joining",
+        "registration_token",
+        "status",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Covered or pending family member belonging to an employee.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employee_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "relation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "date_of_birth": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cnic": { "type": "string", "maxLength": 20 },
+        "marital_status": { "type": "string", "enum": ["single", "married"] },
+        "document_path": { "type": "string", "maxLength": 300 },
+        "document_name": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["pending", "active", "deleted", "rejected"] },
+        "effective_date": { "type": "string", "maxLength": 10 },
+        "approved_at": { "type": "string", "maxLength": 40 },
+        "annual_premium": { "type": "number" },
+        "prorated_premium": { "type": "number" },
+        "deletion_date": { "type": "string", "maxLength": 10 },
+        "deletion_reason": { "type": "string", "maxLength": 300 },
+        "refund_amount": { "type": "number" },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "addition_exported_at": { "type": "string", "maxLength": 40 },
+        "deletion_exported_at": { "type": "string", "maxLength": 40 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "employee_id",
+        "relation_id",
+        "full_name",
+        "gender",
+        "date_of_birth",
+        "marital_status",
+        "status",
+        "created_at"
+      ]
+    },
+    "RegistrationInvite": {
+      "title": "RegistrationInvite",
+      "description": "Token-gated employee registration form state and public rule snapshot.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "maxLength": 48, "pattern": "^[a-f0-9]{48}$" },
+        "employee_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employee_code": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "full_name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "date_of_joining": { "type": "string", "maxLength": 10 },
+        "status": {
+          "type": "string",
+          "enum": ["invited", "submitted", "returned", "approved", "rejected", "left"]
+        },
+        "marital_status": { "type": "string" },
+        "hr_remarks": { "type": "string", "maxLength": 500 },
+        "settings": { "type": "object" },
+        "relations": { "type": "array" },
+        "members": { "type": "array" },
+        "submitted_at": { "type": "string", "maxLength": 40 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "token",
+        "employee_id",
+        "employee_code",
+        "full_name",
+        "date_of_joining",
+        "status",
+        "settings",
+        "relations",
+        "members",
+        "updated_at"
+      ]
+    },
+    "RegistrationUpload": {
+      "title": "RegistrationUpload",
+      "description": "Certificate file attachment uploaded via an employee registration link.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": { "type": "string", "maxLength": 48, "pattern": "^[a-f0-9]{48}$" },
+        "employee_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "file_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content_type": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "data_url": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "created_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "id",
+        "token",
+        "employee_id",
+        "file_name",
+        "content_type",
+        "data_url",
+        "created_at"
+      ]
+    },
+    "AuditEntry": {
+      "title": "AuditEntry",
+      "description": "Immutable activity log entry for HR actions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "created_at": { "type": "string", "maxLength": 40 },
+        "actor_id": { "type": "string", "maxLength": 128 },
+        "actor_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "employee_id": { "type": "string", "maxLength": 128 },
+        "employee_code": { "type": "string", "maxLength": 30 },
+        "employee_name": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["id", "created_at", "actor_name", "action"]
+    },
+    "PortalDocument": {
+      "title": "PortalDocument",
+      "description": "Uploaded Panel Hospital list or Insurance Policy document available to verified employees.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": { "type": "string", "enum": ["panel_hospital", "insurance_policy"] },
+        "file_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content_type": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "data_url": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "updated_at": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "kind", "file_name", "content_type", "data_url", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Staff user profiles and role assignments (admin, hr, none)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Settings" },
+      "description": "Portal configuration and insurer report settings."
+    },
+    "/relations/{relationId}": {
+      "schema": { "$ref": "#/entities/Relation" },
+      "description": "Configured dependent relation types and annual premiums."
+    },
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee master records."
+    },
+    "/family_members/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Covered and pending family members."
+    },
+    "/registrations/{token}": {
+      "schema": { "$ref": "#/entities/RegistrationInvite" },
+      "description": "Secret-token employee registration forms."
+    },
+    "/registration_uploads/{uploadId}": {
+      "schema": { "$ref": "#/entities/RegistrationUpload" },
+      "description": "Uploaded marriage/birth certificates."
+    },
+    "/portal_documents/{docId}": {
+      "schema": { "$ref": "#/entities/PortalDocument" },
+      "description": "Uploaded Panel Hospital lists and Insurance Policy files."
+    },
+    "/audit_log/{entryId}": {
+      "schema": { "$ref": "#/entities/AuditEntry" },
+      "description": "Immutable HR audit trail."
+    }
+  }
+}

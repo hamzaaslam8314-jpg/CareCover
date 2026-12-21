@@ -1,0 +1,402 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == '2600401@students.au.edu.pk';
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && hasUserDoc() && userRole() == 'admin');
+    }
+
+    function isStaff() {
+      return isBootstrappedAdmin() || (isVerified() && hasUserDoc() && userRole() in ['admin', 'hr']);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidToken(token) {
+      return token is string && token.size() == 48 && token.matches('^[a-f0-9]{48}$');
+    }
+
+    function isReqStr(data, key, minLen, maxLen) {
+      return key in data && data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key) {
+      return !(key in data) || data[key] == null || data[key] is number;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'full_name', 'role', 'created_at']) &&
+        data.keys().hasOnly(['uid', 'email', 'full_name', 'role', 'created_at']) &&
+        isValidId(data.uid) &&
+        isReqStr(data, 'email', 1, 255) &&
+        isReqStr(data, 'full_name', 1, 120) &&
+        data.role in ['admin', 'hr', 'none'] &&
+        isReqStr(data, 'created_at', 1, 40);
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'id', 'portal_title', 'report_title', 'policy_start', 'policy_end',
+          'child_max_age_male', 'child_max_age_female', 'child_age_inclusive',
+          'max_spouses', 'newborn_window_days', 'cnic_required_from_age',
+          'require_marriage_certificate', 'require_birth_certificate',
+          'instructions', 'contact_name', 'contact_phone',
+          'addition_columns', 'deletion_columns', 'updated_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'portal_title', 'report_title', 'policy_start', 'policy_end',
+          'child_max_age_male', 'child_max_age_female', 'child_age_inclusive',
+          'max_spouses', 'newborn_window_days', 'cnic_required_from_age',
+          'require_marriage_certificate', 'require_birth_certificate',
+          'instructions', 'contact_name', 'contact_phone',
+          'panel_hospital_doc_id', 'panel_hospital_doc_name',
+          'insurance_policy_doc_id', 'insurance_policy_doc_name',
+          'pocs',
+          'addition_columns', 'deletion_columns', 'updated_at'
+        ]) &&
+        data.id == 1 &&
+        isReqStr(data, 'portal_title', 2, 100) &&
+        isReqStr(data, 'report_title', 2, 150) &&
+        isReqStr(data, 'policy_start', 10, 10) &&
+        data.policy_start.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isReqStr(data, 'policy_end', 10, 10) &&
+        data.policy_end.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.child_max_age_male is number && data.child_max_age_male >= 0 && data.child_max_age_male <= 100 &&
+        data.child_max_age_female is number && data.child_max_age_female >= 0 && data.child_max_age_female <= 100 &&
+        data.child_age_inclusive is bool &&
+        data.max_spouses is number && data.max_spouses >= 0 && data.max_spouses <= 10 &&
+        data.newborn_window_days is number && data.newborn_window_days >= 1 && data.newborn_window_days <= 366 &&
+        data.cnic_required_from_age is number && data.cnic_required_from_age >= 0 && data.cnic_required_from_age <= 100 &&
+        data.require_marriage_certificate is bool &&
+        data.require_birth_certificate is bool &&
+        isReqStr(data, 'instructions', 0, 3000) &&
+        isReqStr(data, 'contact_name', 1, 100) &&
+        isReqStr(data, 'contact_phone', 1, 40) &&
+        isOptStr(data, 'panel_hospital_doc_id', 128) &&
+        isOptStr(data, 'panel_hospital_doc_name', 200) &&
+        isOptStr(data, 'insurance_policy_doc_id', 128) &&
+        isOptStr(data, 'insurance_policy_doc_name', 200) &&
+        (!('pocs' in data) || data.pocs == null || (data.pocs is list && data.pocs.size() <= 20 && (data.pocs.size() == 0 || data.pocs[0] is map))) &&
+        data.addition_columns is list && data.addition_columns.size() >= 1 && data.addition_columns.size() <= 30 && data.addition_columns[0] is map &&
+        data.deletion_columns is list && data.deletion_columns.size() >= 1 && data.deletion_columns.size() <= 30 && data.deletion_columns[0] is map &&
+        isReqStr(data, 'updated_at', 1, 40);
+    }
+
+    function isValidRelation(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'gender', 'annual_premium', 'is_active', 'sort_order', 'created_at']) &&
+        data.keys().hasOnly(['id', 'name', 'category', 'gender', 'annual_premium', 'is_active', 'sort_order', 'created_at']) &&
+        isValidId(data.id) &&
+        isReqStr(data, 'name', 2, 40) &&
+        data.category in ['self', 'parent', 'spouse', 'child'] &&
+        data.gender in ['male', 'female', 'any'] &&
+        data.annual_premium is number && data.annual_premium >= 0 && data.annual_premium <= 100000000 &&
+        data.is_active is bool &&
+        data.sort_order is number &&
+        isReqStr(data, 'created_at', 1, 40);
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['id', 'employee_code', 'full_name', 'date_of_joining', 'registration_token', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly([
+          'id', 'employee_code', 'full_name', 'email', 'phone', 'department', 'designation',
+          'date_of_joining', 'registration_token', 'status', 'marital_status', 'hr_remarks',
+          'submitted_at', 'reviewed_at', 'reviewed_by', 'date_of_leaving', 'archived_at',
+          'cleared_at', 'summary_lives', 'summary_premium', 'created_by', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isReqStr(data, 'employee_code', 1, 30) &&
+        isReqStr(data, 'full_name', 2, 100) &&
+        isOptStr(data, 'email', 255) &&
+        isOptStr(data, 'phone', 30) &&
+        isOptStr(data, 'department', 100) &&
+        isOptStr(data, 'designation', 100) &&
+        isReqStr(data, 'date_of_joining', 10, 10) &&
+        data.date_of_joining.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidToken(data.registration_token) &&
+        data.status in ['invited', 'submitted', 'returned', 'approved', 'rejected', 'left'] &&
+        (!('marital_status' in data) || data.marital_status == null || data.marital_status in ['single', 'married']) &&
+        isOptStr(data, 'hr_remarks', 500) &&
+        isOptStr(data, 'submitted_at', 40) &&
+        isOptStr(data, 'reviewed_at', 40) &&
+        isOptStr(data, 'reviewed_by', 128) &&
+        isOptStr(data, 'date_of_leaving', 10) &&
+        isOptStr(data, 'archived_at', 40) &&
+        isOptStr(data, 'cleared_at', 40) &&
+        isOptNum(data, 'summary_lives') &&
+        isOptNum(data, 'summary_premium') &&
+        isOptStr(data, 'created_by', 128) &&
+        isReqStr(data, 'created_at', 1, 40) &&
+        isReqStr(data, 'updated_at', 1, 40);
+    }
+
+    function isValidFamilyMember(data) {
+      return data.keys().hasAll(['id', 'employee_id', 'relation_id', 'full_name', 'gender', 'date_of_birth', 'marital_status', 'status', 'created_at']) &&
+        data.keys().hasOnly([
+          'id', 'employee_id', 'relation_id', 'full_name', 'gender', 'date_of_birth', 'cnic',
+          'marital_status', 'document_path', 'document_name', 'status', 'effective_date',
+          'approved_at', 'annual_premium', 'prorated_premium', 'deletion_date', 'deletion_reason',
+          'refund_amount', 'remarks', 'addition_exported_at', 'deletion_exported_at', 'created_at'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.employee_id) &&
+        isValidId(data.relation_id) &&
+        isReqStr(data, 'full_name', 1, 120) &&
+        data.gender in ['male', 'female'] &&
+        isReqStr(data, 'date_of_birth', 10, 10) &&
+        data.date_of_birth.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isOptStr(data, 'cnic', 20) &&
+        data.marital_status in ['single', 'married'] &&
+        isOptStr(data, 'document_path', 300) &&
+        isOptStr(data, 'document_name', 200) &&
+        data.status in ['pending', 'active', 'deleted', 'rejected'] &&
+        isOptStr(data, 'effective_date', 10) &&
+        isOptStr(data, 'approved_at', 40) &&
+        isOptNum(data, 'annual_premium') &&
+        isOptNum(data, 'prorated_premium') &&
+        isOptStr(data, 'deletion_date', 10) &&
+        isOptStr(data, 'deletion_reason', 300) &&
+        isOptNum(data, 'refund_amount') &&
+        isOptStr(data, 'remarks', 300) &&
+        isOptStr(data, 'addition_exported_at', 40) &&
+        isOptStr(data, 'deletion_exported_at', 40) &&
+        isReqStr(data, 'created_at', 1, 40);
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll(['token', 'employee_id', 'employee_code', 'full_name', 'date_of_joining', 'status', 'settings', 'relations', 'members', 'updated_at']) &&
+        data.keys().hasOnly([
+          'token', 'employee_id', 'employee_code', 'full_name', 'date_of_joining',
+          'status', 'marital_status', 'hr_remarks', 'claimed_by', 'claimed_at',
+          'settings', 'relations', 'members', 'submitted_at', 'updated_at'
+        ]) &&
+        isValidToken(data.token) &&
+        isValidId(data.employee_id) &&
+        isReqStr(data, 'employee_code', 1, 30) &&
+        isReqStr(data, 'full_name', 2, 100) &&
+        isReqStr(data, 'date_of_joining', 10, 10) &&
+        data.status in ['invited', 'submitted', 'returned', 'approved', 'rejected', 'left'] &&
+        (!('marital_status' in data) || data.marital_status == null || data.marital_status in ['single', 'married']) &&
+        isOptStr(data, 'hr_remarks', 500) &&
+        isOptStr(data, 'claimed_by', 128) &&
+        isOptStr(data, 'claimed_at', 40) &&
+        data.settings is map &&
+        data.relations is list && data.relations.size() <= 50 && (data.relations.size() == 0 || data.relations[0] is map) &&
+        data.members is list && data.members.size() <= 40 && (data.members.size() == 0 || data.members[0] is map) &&
+        isOptStr(data, 'submitted_at', 40) &&
+        isReqStr(data, 'updated_at', 1, 40);
+    }
+
+    function isValidUpload(data) {
+      return data.keys().hasAll(['id', 'token', 'employee_id', 'file_name', 'content_type', 'data_url', 'created_at']) &&
+        data.keys().hasOnly(['id', 'token', 'employee_id', 'file_name', 'content_type', 'data_url', 'created_at']) &&
+        isValidId(data.id) &&
+        isValidToken(data.token) &&
+        isValidId(data.employee_id) &&
+        isReqStr(data, 'file_name', 1, 200) &&
+        isReqStr(data, 'content_type', 1, 120) &&
+        isReqStr(data, 'data_url', 1, 750000) &&
+        isReqStr(data, 'created_at', 1, 40);
+    }
+
+    function isValidPortalDoc(data) {
+      return data.keys().hasAll(['id', 'kind', 'file_name', 'content_type', 'data_url', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'kind', 'file_name', 'content_type', 'data_url', 'updated_at']) &&
+        isValidId(data.id) &&
+        data.kind in ['panel_hospital', 'insurance_policy'] &&
+        isReqStr(data, 'file_name', 1, 200) &&
+        isReqStr(data, 'content_type', 1, 120) &&
+        isReqStr(data, 'data_url', 1, 750000) &&
+        isReqStr(data, 'updated_at', 1, 40);
+    }
+
+    function isValidAuditEntry(data) {
+      return data.keys().hasAll(['id', 'created_at', 'actor_name', 'action']) &&
+        data.keys().hasOnly(['id', 'created_at', 'actor_id', 'actor_name', 'action', 'employee_id', 'employee_code', 'employee_name', 'details']) &&
+        isValidId(data.id) &&
+        isReqStr(data, 'created_at', 1, 40) &&
+        isOptStr(data, 'actor_id', 128) &&
+        isReqStr(data, 'actor_name', 1, 120) &&
+        isReqStr(data, 'action', 1, 120) &&
+        isOptStr(data, 'employee_id', 128) &&
+        isOptStr(data, 'employee_code', 30) &&
+        isOptStr(data, 'employee_name', 100) &&
+        isOptStr(data, 'details', 500);
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && request.auth.uid == userId && isValidId(userId) &&
+        isValidUser(incoming()) && incoming().uid == userId &&
+        (incoming().role == 'none' || (isBootstrappedAdmin() && incoming().role == 'admin'));
+      allow update: if isAdmin() && isValidId(userId) && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().created_at == existing().created_at &&
+        (request.auth.uid != userId || isBootstrappedAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'full_name']);
+      allow delete: if isAdmin() && isValidId(userId) && request.auth.uid != userId;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isStaff() && isValidId(settingId) && settingId == '1';
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(settingId) && settingId == '1' && isValidSettings(incoming());
+      allow update: if isStaff() && isValidId(settingId) && settingId == '1' && isValidSettings(incoming()) &&
+        incoming().id == existing().id;
+      allow delete: if false;
+    }
+
+    match /relations/{relationId} {
+      allow get: if isStaff() && isValidId(relationId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(relationId) && isValidRelation(incoming()) && incoming().id == relationId;
+      allow update: if isStaff() && isValidId(relationId) && isValidRelation(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'gender', 'annual_premium', 'is_active', 'sort_order']);
+      allow delete: if isStaff() && isValidId(relationId);
+    }
+
+    match /employees/{employeeId} {
+      allow get: if isStaff() && isValidId(employeeId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(employeeId) && isValidEmployee(incoming()) &&
+        incoming().id == employeeId && incoming().created_by == request.auth.uid;
+      allow update: if isStaff() && isValidId(employeeId) && isValidEmployee(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().created_by == existing().created_by &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'employee_code', 'full_name', 'email', 'phone', 'department', 'designation',
+          'date_of_joining', 'registration_token', 'status', 'marital_status', 'hr_remarks',
+          'submitted_at', 'reviewed_at', 'reviewed_by', 'date_of_leaving', 'archived_at',
+          'cleared_at', 'summary_lives', 'summary_premium', 'updated_at'
+        ]);
+      allow delete: if isStaff() && isValidId(employeeId);
+    }
+
+    match /family_members/{memberId} {
+      allow get: if isStaff() && isValidId(memberId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(memberId) && isValidFamilyMember(incoming()) &&
+        incoming().id == memberId &&
+        exists(/databases/$(database)/documents/employees/$(incoming().employee_id));
+      allow update: if isStaff() && isValidId(memberId) && isValidFamilyMember(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().employee_id == existing().employee_id &&
+        incoming().created_at == existing().created_at &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'relation_id', 'full_name', 'gender', 'date_of_birth', 'cnic', 'marital_status',
+          'document_path', 'document_name', 'status', 'effective_date', 'approved_at',
+          'annual_premium', 'prorated_premium', 'deletion_date', 'deletion_reason',
+          'refund_amount', 'remarks', 'addition_exported_at', 'deletion_exported_at'
+        ]);
+      allow delete: if isStaff() && isValidId(memberId);
+    }
+
+    match /registrations/{token} {
+      allow get: if isValidToken(token);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidToken(token) && isValidRegistration(incoming()) &&
+        incoming().token == token &&
+        exists(/databases/$(database)/documents/employees/$(incoming().employee_id));
+      allow update: if isValidToken(token) && isValidRegistration(incoming()) &&
+        incoming().token == existing().token &&
+        incoming().employee_id == existing().employee_id &&
+        incoming().employee_code == existing().employee_code &&
+        incoming().full_name == existing().full_name &&
+        incoming().date_of_joining == existing().date_of_joining &&
+        (
+          // Action 1: Employee submits open registration once
+          (
+            existing().status in ['invited', 'returned'] &&
+            incoming().status == 'submitted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['members', 'status', 'marital_status', 'submitted_at', 'updated_at'])
+          ) ||
+          // Action 2: Staff clears synced members array on submitted registration
+          (
+            isStaff() &&
+            existing().status == 'submitted' &&
+            incoming().status == 'submitted' &&
+            incoming().members.size() == 0 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['members', 'updated_at'])
+          ) ||
+          // Action 3: Staff lifecycle updates (return, approve, reject, left, snapshot sync)
+          (
+            isStaff() &&
+            incoming().status != 'submitted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'hr_remarks', 'settings', 'relations', 'members', 'updated_at'])
+          )
+        );
+      allow delete: if isStaff() && isValidToken(token);
+    }
+
+    match /registration_uploads/{uploadId} {
+      allow get: if isStaff() && isValidId(uploadId);
+      allow list: if isStaff();
+      allow create: if isValidId(uploadId) && isValidUpload(incoming()) && incoming().id == uploadId &&
+        exists(/databases/$(database)/documents/registrations/$(incoming().token)) &&
+        get(/databases/$(database)/documents/registrations/$(incoming().token)).data.status in ['invited', 'returned'] &&
+        get(/databases/$(database)/documents/registrations/$(incoming().token)).data.employee_id == incoming().employee_id;
+      allow update: if false;
+      allow delete: if isStaff() && isValidId(uploadId);
+    }
+
+    match /portal_documents/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(docId) && isValidPortalDoc(incoming()) && incoming().id == docId;
+      allow update: if isStaff() && isValidId(docId) && isValidPortalDoc(incoming()) &&
+        incoming().id == existing().id;
+      allow delete: if isStaff() && isValidId(docId);
+    }
+
+    match /audit_log/{entryId} {
+      allow get: if isStaff() && isValidId(entryId);
+      allow list: if isStaff();
+      allow create: if isStaff() && isValidId(entryId) && isValidAuditEntry(incoming()) &&
+        incoming().id == entryId && incoming().actor_id == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
